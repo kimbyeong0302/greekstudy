@@ -783,7 +783,7 @@ h1 { font-size: 22px; text-align: center; margin: 0; font-weight: 700; }
 
 <script>
 // ── 버전 관리 ────────────────────────────────────────────────
-const APP_VERSION = "2026-12-08-1";
+const APP_VERSION = "2026-12-08-2";
 const VER_KEY = 'appVersion';
 (function () {
   try {
@@ -799,6 +799,7 @@ const VER_KEY = 'appVersion';
 
 // ── 업데이트 목록 (최신순) ──────────────────────────────────
 const updates = [
+  { date: "2026-12-08", text: "같은 형태가 여러 개인 성·수·격(인칭·수)에서 이 문장의 정답을 굵게 표시 (정답 노트·연습지 정답 PDF)" },
   { date: "2026-12-08", text: "같은 형태의 성·수·격을 모두 표시: 형용사·-μενος 분사 남성 단수 대격 = 중성 단수 주격·대격, 능동 분사 남성 단수 대격 = 중성 복수 주격·대격, α 어간 여성 단수 속격 = 복수 대격 (연습지 정답·정답 노트, 채점도 모두 정답으로 인정)" },
   { date: "2026-11-26", text: "기말고사 연습지·연습지 정답도 앱 화면 안에서 보기 (문서 고르기 버튼, '처음 메뉴로' 버튼으로 돌아가기)" },
   { date: "2026-11-26", text: "기말고사 연습지 PDF(빈칸 — 단어 칸마다 파싱, 해석 줄)와 연습지 정답 PDF 추가 (정답 노트 PDF 화면)" },
@@ -6715,6 +6716,21 @@ function exAltText(t) {
   const a = exAlts(t);
   return a.length > 1 ? a.map(x => x.g + ' ' + x.n + ' ' + x.c).join(' / ') : '';
 }
+// 같은 형태를 모두 적되, 이 문장에서의 파싱(정답)은 굵게
+function exAltHtml(t) {
+  const a = exAlts(t);
+  if (a.length < 2) return '';
+  return a.map(x => { const s = x.g + ' ' + x.n + ' ' + x.c; return x.g === t.g && x.n === t.n && x.c === t.c ? '<b>' + s + '</b>' : s; }).join(' / ');
+}
+function exGramAllHtml(t) {
+  if (t.pos === '동사' && exVerbAmbig(t)) {
+    const me = t.person + '인칭 ' + t.number;
+    return [t.tense, t.voice, t.mood].filter(Boolean).join(' ') + ' ' + exVerbPN(t).map(x => x === me ? '<b>' + x + '</b>' : x).join(' / ') + ' (같은 형태)';
+  }
+  const alt = exAltHtml(t);
+  if (!alt) return exGram(t);
+  return (t.pos === '분사' ? [t.tense, t.voice !== '없음' && t.voice, '분사'].filter(Boolean).join(' ') + ' ' : '') + alt;
+}
 // 같은 형태의 성·수·격을 모두 적은 문법 (연습지 정답·정답 노트용)
 function exGramAll(t) {
   const alt = exAltText(t);
@@ -6756,7 +6772,7 @@ function exRenderNote(queue) {
       + '<div class="nt-words">' + toks.filter(t => !t.punct).map(t =>
         '<div class="nt-w"><div class="nt-w-top"><span class="nt-w-gr">' + t.t + '</span>' + H('<span class="nt-pos">' + t.pos + '</span>') + '</div>'
         + (exGram(t) ? '<div class="nt-row"><span class="nt-lbl">' + (exAltText(t) ? '이 문장' : '문법') + '</span>' + H(exGram(t)) + '</div>' : '')
-        + (exAltText(t) ? '<div class="nt-row nt-alt"><span class="nt-lbl">같은 형태</span>' + H(exAltText(t)) + '</div>' : '')
+        + (exAltText(t) ? '<div class="nt-row nt-alt"><span class="nt-lbl">같은 형태</span>' + H(exAltHtml(t)) + '</div>' : '')
         + '<div class="nt-row"><span class="nt-lbl">기본형</span>' + H(t.lemma + (exDictKo(t.lemma) ? ' — ' + exDictKo(t.lemma) : '')) + '</div>'
         + '<div class="nt-row"><span class="nt-lbl">문장 속 뜻</span>' + H('<b>' + exSentKo(t) + '</b>') + '</div>'
         + (t.note ? '<div class="nt-row nt-memo">' + H(t.note) + '</div>' : '') + '</div>').join('') + '</div></div>';
