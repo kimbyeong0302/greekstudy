@@ -783,7 +783,7 @@ h1 { font-size: 22px; text-align: center; margin: 0; font-weight: 700; }
 
 <script>
 // ── 버전 관리 ────────────────────────────────────────────────
-const APP_VERSION = "2026-12-08-2";
+const APP_VERSION = "2026-12-08-3";
 const VER_KEY = 'appVersion';
 (function () {
   try {
@@ -799,6 +799,7 @@ const VER_KEY = 'appVersion';
 
 // ── 업데이트 목록 (최신순) ──────────────────────────────────
 const updates = [
+  { date: "2026-12-08", text: "익힘 문제 정답 점검: 전치사의 목적어는 조사 없이 뜻 표시 (예: μετὰ τῶν μαθητῶν → 제자들, ὑπ’ αὐτῶν → 그들), 19과 20번 μὴ ἰδόντες → '보지 못하고' (연습지 정답·정답 노트 갱신)" },
   { date: "2026-12-08", text: "같은 형태가 여러 개인 성·수·격(인칭·수)에서 이 문장의 정답을 굵게 표시 (정답 노트·연습지 정답 PDF)" },
   { date: "2026-12-08", text: "같은 형태의 성·수·격을 모두 표시: 형용사·-μενος 분사 남성 단수 대격 = 중성 단수 주격·대격, 능동 분사 남성 단수 대격 = 중성 복수 주격·대격, α 어간 여성 단수 속격 = 복수 대격 (연습지 정답·정답 노트, 채점도 모두 정답으로 인정)" },
   { date: "2026-11-26", text: "기말고사 연습지·연습지 정답도 앱 화면 안에서 보기 (문서 고르기 버튼, '처음 메뉴로' 버튼으로 돌아가기)" },
@@ -6343,7 +6344,7 @@ LS_EX[19] = [
     PR('αὐτῷ','αὐτός','남성','단수','여격','받는 이 "그에게"', M_HE), R('τὰ','중성','복수','대격'), N('τέκνα','τέκνον','중성','복수','대격','분사의 목적어'), X('.') ]},
   { no:20, ko:'우리는 우리를 가르친 이를 보지 못하고 (단번에) 가 버렸다.', toks:[
     V('ἀπήλθομεν','ἀπέρχομαι','단순과거','능동',1,'복수'), D('μὴ','μή','분사의 부정어는 μή (§226)'),
-    PT('ἰδόντες','βλέπω','단순과거','능동','남성','복수','주격', PTN_C + ' — 숨은 주어 "우리" (μή로 부정 → "보지 못하고")', { a:'본', c:'본 후에', s:'본 자들', use:'c' }),
+    PT('ἰδόντες','βλέπω','단순과거','능동','남성','복수','주격', PTN_C + ' — 숨은 주어 "우리". 단순과거 분사(앞선 동작) + μή → "(가기 전에) 보지 못하고"', { a:'본', c:'보지 못하고 (μή + 본 후에)', s:'본 자들', use:'c' }),
     R('τὸν','남성','단수','대격'), PT('διδάξαντα','διδάσκω','단순과거','능동','남성','단수','대격', PTN_S + ' — 분사 ἰδόντες의 목적어', { a:'가르친', c:'가르친 후에', s:'가르친 이', use:'s' }),
     PP('ἡμᾶς','ἐγώ',1,'복수','대격','분사의 목적어'), X('.') ]}
 ];
@@ -6533,6 +6534,18 @@ function lsAnarthrous(toks, i) {
   }
   return true;
 }
+// 전치사의 목적어인가? (관사·형용사·지시대명사·분사를 건너뛰며 앞쪽에서 같은 격을 다스리는 전치사를 찾음)
+function lsGovPrep(toks, i) {
+  const t = toks[i];
+  for (let j = i - 1; j >= 0; j--) {
+    const u = toks[j];
+    if (u.pos === '전치사') return u.gov === t.c ? u : null;
+    if (u.pos === '관사' || u.pos === '형용사' || u.pos === '분사' || (u.pos === '대명사' && !u.person)) continue;
+    return null;
+  }
+  return null;
+}
+const LS_GOV_NOTE = g => g.t + '(+' + g.gov + ')의 목적어 → 뜻은 전치사가 정하므로 조사 없이';
 function lsAttachKo(t, i, it) {
   if (t.punct) return;
   let ans = null, opts = [], alt = [];
@@ -6560,6 +6573,8 @@ function lsAttachKo(t, i, it) {
     opts = EX_CASES.map(c => exJosa(s, c, thing));
     ans = m.ko || exJosa(s, t.c, thing);
     if (m.ko) opts.push(m.ko);
+    const gv = !m.ko && lsGovPrep(it.toks, i);
+    if (gv) { ans = s; opts.push(s); t.note = (t.note ? t.note + ' · ' : '') + LS_GOV_NOTE(gv); }
     // 관사 유무를 직접 판단하도록: 관사 없는 명사엔 "한/어떤" 없는 보기, 관사 있는 명사엔 "한/어떤" 붙은 보기를 섞음
     const plain = t.n === '복수' ? stem + '들' : stem, pre = (t.n === '복수' ? '어떤 ' : '한 ') + plain;
     if (!m.ko) opts.push(exJosa(t.anarth ? plain : pre, t.c, thing));
@@ -6570,10 +6585,14 @@ function lsAttachKo(t, i, it) {
     if (m.c) opts.unshift(m.c);
     ans = m.ko || (m.use === 'a' ? m.a : m.use === 'p' ? m.p : m.use === 'c' ? m.c : exJosa(m.s || '그', t.c, m.thing));
     if (m.ko) opts.push(m.ko);
+    const gv = !m.ko && (!m.use || m.use === 's') && lsGovPrep(it.toks, i);
+    if (gv) { ans = m.s || '그'; opts.push(ans); t.note = (t.note ? t.note + ' · ' : '') + LS_GOV_NOTE(gv); }
   } else if (t.pos === '대명사') {
     const s = t.lemma === 'ἐγώ' ? (t.n === '복수' ? '우리' : '나') : (t.n === '복수' ? '너희' : '너');
     opts = EX_CASES.map(c => exJosa(s, c)); ans = m.ko || exJosa(s, t.c);
     if (m.ko) opts.push(m.ko);
+    const gv = !m.ko && lsGovPrep(it.toks, i);
+    if (gv) { ans = s; opts.push(s); t.note = (t.note ? t.note + ' · ' : '') + LS_GOV_NOTE(gv); }
   } else if (t.pos === '접속사') {
     opts = LS_CONJ_OPTS[t.lemma] || []; ans = m.ko; alt = m.alt || [];
   } else if (t.pos === '부사') {
