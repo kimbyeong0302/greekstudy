@@ -783,7 +783,7 @@ h1 { font-size: 22px; text-align: center; margin: 0; font-weight: 700; }
 
 <script>
 // ── 버전 관리 ────────────────────────────────────────────────
-const APP_VERSION = "2026-11-26-5";
+const APP_VERSION = "2026-12-08-1";
 const VER_KEY = 'appVersion';
 (function () {
   try {
@@ -799,6 +799,7 @@ const VER_KEY = 'appVersion';
 
 // ── 업데이트 목록 (최신순) ──────────────────────────────────
 const updates = [
+  { date: "2026-12-08", text: "같은 형태의 성·수·격을 모두 표시: 형용사·-μενος 분사 남성 단수 대격 = 중성 단수 주격·대격, 능동 분사 남성 단수 대격 = 중성 복수 주격·대격, α 어간 여성 단수 속격 = 복수 대격 (연습지 정답·정답 노트, 채점도 모두 정답으로 인정)" },
   { date: "2026-11-26", text: "기말고사 연습지·연습지 정답도 앱 화면 안에서 보기 (문서 고르기 버튼, '처음 메뉴로' 버튼으로 돌아가기)" },
   { date: "2026-11-26", text: "기말고사 연습지 PDF(빈칸 — 단어 칸마다 파싱, 해석 줄)와 연습지 정답 PDF 추가 (정답 노트 PDF 화면)" },
   { date: "2026-11-26", text: "기말고사 정답 노트 PDF: 앱 안의 PDF 화면에서 보기·저장, '← 처음 메뉴로' 버튼으로 돌아가기" },
@@ -6690,18 +6691,40 @@ function exAlts(t) {
   if (three && t.c === '속격' && t.n === '복수') gs = ['남성', '여성', '중성'];
   else if (three && (t.c === '속격' || t.c === '여격') && t.g !== '여성') gs = ['남성', '중성'];
   const cs = t.g === '중성' && (t.c === '주격' || t.c === '대격') ? ['주격', '대격'] : [t.c];
-  const out = [];
-  gs.forEach(g => cs.forEach(c => out.push({ g, n: t.n, c })));
+  const out = [], add = (g, n, c) => { if (!out.some(x => x.g === g && x.n === n && x.c === c)) out.push({ g, n, c }); };
+  gs.forEach(g => cs.forEach(c => add(g, t.n, c)));
+  const bare = t.t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’$/, '');
+  const is = (g, n, cc) => t.g === g && t.n === n && cc.includes(t.c);
+  // 형용사·-μενος 분사(제2변화): 남성 단수 대격 = 중성 단수 주격·대격 (ἅγιον, λυόμενον)
+  if ((t.pos === '형용사' && t.lemma !== 'ἄλλος' || t.pos === '분사' && /μενον$/.test(bare)) && /ον$/.test(bare) && (is('남성','단수',['대격']) || is('중성','단수',['주격','대격']))) {
+    add('남성', '단수', '대격'); add('중성', '단수', '주격'); add('중성', '단수', '대격');
+  }
+  // 능동 분사(제3변화): 남성 단수 대격 = 중성 복수 주격·대격 (λύοντα, λύσαντα, ὄντα)
+  if (t.pos === '분사' && /ντα$/.test(bare) && (is('남성','단수',['대격']) || is('중성','복수',['주격','대격']))) {
+    add('남성', '단수', '대격'); add('중성', '복수', '주격'); add('중성', '복수', '대격');
+  }
+  // 제1변화 α 어간 여성(ε·ι·ρ 뒤의 α): 단수 속격 = 복수 대격 (ἡμέρας, οἰκίας, ἁγίας)
+  if ((t.pos === '명사' || t.pos === '형용사') && /[ειρ]ας$/.test(bare) && (is('여성','단수',['속격']) || is('여성','복수',['대격']))) {
+    add('여성', '단수', '속격'); add('여성', '복수', '대격');
+  }
+  // 문장 속 파싱을 맨 앞에
+  out.sort((x, y) => (y.g === t.g && y.n === t.n && y.c === t.c) - (x.g === t.g && x.n === t.n && x.c === t.c));
   return out;
 }
 function exAltText(t) {
   const a = exAlts(t);
   return a.length > 1 ? a.map(x => x.g + ' ' + x.n + ' ' + x.c).join(' / ') : '';
 }
+// 같은 형태의 성·수·격을 모두 적은 문법 (연습지 정답·정답 노트용)
+function exGramAll(t) {
+  const alt = exAltText(t);
+  if (!alt) return exGram(t);
+  return (t.pos === '분사' ? [t.tense, t.voice !== '없음' && t.voice, '분사'].filter(Boolean).join(' ') + ' ' : '') + alt;
+}
 function exGram(t) {
   if (t.pos === '동사') return [t.tense, t.voice, t.mood, pnJoin(exVerbPN(t))].filter(Boolean).join(' ') + (exVerbAmbig(t) ? ' (같은 형태)' : '');
   if (t.pos === '전치사') return '+' + t.gov;
-  if (t.pos === '분사') return t.tense + ' ' + t.voice + ' 분사 ' + t.g + ' ' + t.n + ' ' + t.c;
+  if (t.pos === '분사') return [t.tense, t.voice !== '없음' && t.voice, '분사', t.g, t.n, t.c].filter(Boolean).join(' ');
   if (t.pos === '대명사' && t.person) return t.person + '인칭 ' + t.n + ' ' + t.c;
   if (t.g) return t.g + ' ' + t.n + ' ' + t.c;
   return '';
